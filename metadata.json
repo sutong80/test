@@ -1,0 +1,5 @@
+{
+  "name": "Drunken Master",
+  "description": "A single-file PWA application for drinking games including Russian Roulette, Wheel of Fortune, Liar's Dice, Finger Roulette, Truth or Dare, and Forbidden Actions.",
+  "requestFramePermissions": []
+}

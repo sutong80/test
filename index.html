@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <title>酒神全家桶 (Drunken Master)</title>
+    <style>
+        :root {
+            --bg: #000000;
+            --primary: #D4AF37;
+            --accent: #FF4B2B;
+            --secondary: #00F2FE;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+        body {
+            background: var(--bg);
+            color: var(--primary);
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .view {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            width: 100%;
+            height: calc(100% - 60px - env(safe-area-inset-bottom));
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .view.active { display: flex; }
+
+        .btn {
+            border: 1px solid var(--primary);
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+            background: transparent;
+            color: var(--primary);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.1s;
+            cursor: pointer;
+            text-transform: uppercase;
+            outline: none;
+            letter-spacing: 2px;
+        }
+        .btn:active { transform: scale(0.95); }
+
+        .nav {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            height: calc(60px + env(safe-area-inset-bottom));
+            padding-bottom: env(safe-area-inset-bottom);
+            background: rgba(17, 17, 17, 0.9);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 1px solid #333;
+            z-index: 100;
+        }
+        .nav-item {
+            color: #666;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 16.66%;
+            height: 60px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .nav-item.active {
+            color: var(--primary);
+            text-shadow: 0 0 8px var(--primary);
+        }
+        .nav-icon { font-size: 24px; margin-bottom: 2px; }
+
+        /* View Specific Styles */
+        /* Roulette */
+        #roulette-canvas { width: 300px; height: 300px; }
+        .flash-red { animation: flashRed 0.5s ease-out; }
+        @keyframes flashRed { 0% { background: var(--accent); } 100% { background: var(--bg); } }
+
+        /* Wheel */
+        #wheel-canvas { width: 300px; height: 300px; }
+        .wheel-config { position: absolute; top: 10px; right: 10px; z-index: 11; padding: 8px 12px; font-size: 20px; }
+        .config-panel { display: none; position: absolute; top: 60px; right: 10px; background: rgba(34, 34, 34, 0.95); padding: 15px; border: 1px solid var(--primary); border-radius: 8px; z-index: 12; box-shadow: 0 0 15px rgba(0,0,0,0.8); max-height: 60vh; overflow-y: auto; }
+        .config-panel.show { display: block; }
+        .config-panel input { display: block; margin-bottom: 10px; background: #000; color: var(--primary); border: 1px solid var(--primary); padding: 8px; border-radius: 4px; width: 150px; outline: none; }
+        
+        /* Dice */
+        .dice-container { display: flex; flex-wrap: wrap; gap: 15px; justify-content: center; width: 240px; margin-bottom: 20px; }
+        .die { width: 60px; height: 60px; border: 2px solid var(--primary); border-radius: 12px; display: grid; grid-template-areas: "a . c" "e g f" "d . b"; padding: 6px; background: #111; gap: 2px; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 5px var(--primary); justify-self: center; align-self: center; display: none; }
+        .die[data-val="1"] .dot:nth-child(4) { display: block; grid-area: g; }
+        .die[data-val="2"] .dot:nth-child(1) { display: block; grid-area: a; }
+        .die[data-val="2"] .dot:nth-child(7) { display: block; grid-area: b; }
+        .die[data-val="3"] .dot:nth-child(1) { display: block; grid-area: a; }
+        .die[data-val="3"] .dot:nth-child(4) { display: block; grid-area: g; }
+        .die[data-val="3"] .dot:nth-child(7) { display: block; grid-area: b; }
+        .die[data-val="4"] .dot:nth-child(1) { display: block; grid-area: a; }
+        .die[data-val="4"] .dot:nth-child(3) { display: block; grid-area: c; }
+        .die[data-val="4"] .dot:nth-child(5) { display: block; grid-area: d; }
+        .die[data-val="4"] .dot:nth-child(7) { display: block; grid-area: b; }
+        .die[data-val="5"] .dot:nth-child(1) { display: block; grid-area: a; }
+        .die[data-val="5"] .dot:nth-child(3) { display: block; grid-area: c; }
+        .die[data-val="5"] .dot:nth-child(4) { display: block; grid-area: g; }
+        .die[data-val="5"] .dot:nth-child(5) { display: block; grid-area: d; }
+        .die[data-val="5"] .dot:nth-child(7) { display: block; grid-area: b; }
+        .die[data-val="6"] .dot:nth-child(1) { display: block; grid-area: a; }
+        .die[data-val="6"] .dot:nth-child(2) { display: block; grid-area: e; }
+        .die[data-val="6"] .dot:nth-child(3) { display: block; grid-area: c; }
+        .die[data-val="6"] .dot:nth-child(5) { display: block; grid-area: d; }
+        .die[data-val="6"] .dot:nth-child(6) { display: block; grid-area: f; }
+        .die[data-val="6"] .dot:nth-child(7) { display: block; grid-area: b; }
+
+        .dice-cover { position: absolute; top: -10px; left: -10px; width: calc(100% + 20px); height: calc(100% + 20px); background: rgba(0,0,0,0.9); display: flex; align-items: center; justify-content: center; z-index: 5; font-size: 20px; letter-spacing: 2px; border-radius: 12px; border: 1px solid #333; transition: opacity 0.2s; color: #fff; }
+
+        /* Finger */
+        #finger-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+        .finger-ui { position: absolute; z-index: 2; pointer-events: none; text-align: center; top: 10%; width: 100%; }
+
+        /* Truth or Dare */
+        .tod-container { display: flex; gap: 20px; width: 100%; padding: 20px; justify-content: center; perspective: 1000px; }
+        .card { width: 140px; height: 200px; position: relative; transition: transform 0.6s; transform-style: preserve-3d; cursor: pointer; }
+        .card.flipped { transform: rotateY(180deg); }
+        .card-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; border: 2px solid var(--primary); border-radius: 12px; padding: 15px; text-align: center; background: #111; box-shadow: 0 0 15px rgba(212, 175, 55, 0.2); flex-direction: column; }
+        .card-back { transform: rotateY(180deg); font-size: 16px; color: #fff; line-height: 1.4; }
+        .card-front { font-size: 24px; font-weight: bold; color: var(--primary); }
+        .card.truth .card-front { color: var(--secondary); border-color: var(--secondary); box-shadow: 0 0 15px rgba(0, 242, 254, 0.2); }
+        .card.dare .card-front { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 15px rgba(255, 75, 43, 0.2); }
+
+        /* Ban */
+        .ban-text { font-size: 24px; text-align: center; margin: 40px 20px; min-height: 100px; color: var(--accent); text-shadow: 0 0 10px var(--accent); line-height: 1.5; }
+
+        /* Settings */
+        .settings-panel { position: absolute; top: 15px; left: 15px; z-index: 10; background: rgba(0,0,0,0.5); padding: 5px 10px; border-radius: 20px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+    <div class="settings-panel">
+        <label style="color:#D4AF37; font-size:14px; display:flex; align-items:center; gap:5px;">
+            <input type="checkbox" id="lucky-toggle" style="accent-color: var(--primary);"> Lucky Mode
+        </label>
+    </div>
+
+    <!-- View 1: Roulette -->
+    <div class="view active" id="view-roulette">
+        <h2 style="margin-bottom:30px; color:var(--accent); text-shadow: 0 0 10px var(--accent); font-size: 28px;">左轮手枪</h2>
+        <canvas id="roulette-canvas" width="300" height="300"></canvas>
+        <p style="margin-top:30px; color:#888; letter-spacing: 2px;">点击弹巢开枪</p>
+    </div>
+
+    <!-- View 2: Wheel -->
+    <div class="view" id="view-wheel">
+        <h2 style="margin-bottom:30px; color:var(--primary); text-shadow: 0 0 10px var(--primary); font-size: 28px;">命运转盘</h2>
+        <button class="btn wheel-config" id="wheel-config-btn">⚙️</button>
+        <div class="config-panel" id="config-panel">
+            <div id="config-inputs"></div>
+            <button class="btn" id="add-config-btn" style="margin-bottom:10px; width:100%; border-style: dashed; font-size: 14px; padding: 8px;">+ 添加选项</button>
+            <button class="btn" id="save-config" style="width:100%; background: var(--primary); color: #000;">保存</button>
+        </div>
+        <canvas id="wheel-canvas" width="300" height="300"></canvas>
+        <p style="margin-top:30px; color:#888; letter-spacing: 2px;">滑动或点击转盘</p>
+    </div>
+
+    <!-- View 3: Dice -->
+    <div class="view" id="view-dice">
+        <h2 style="margin-bottom:30px; color:var(--primary); text-shadow: 0 0 10px var(--primary); font-size: 28px;">吹牛骰子</h2>
+        <div style="position:relative; width: 240px; height: 160px; margin-bottom: 30px;">
+            <div class="dice-container">
+                <div class="die" data-val="1"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+                <div class="die" data-val="2"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+                <div class="die" data-val="3"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+                <div class="die" data-val="4"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+                <div class="die" data-val="5"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+            </div>
+            <div class="dice-cover" id="dice-cover">长按查看</div>
+        </div>
+        <button class="btn" id="roll-btn">摇一摇</button>
+    </div>
+
+    <!-- View 4: Finger -->
+    <div class="view" id="view-finger">
+        <div class="finger-ui">
+            <h2 style="color:var(--secondary); text-shadow: 0 0 10px var(--secondary); font-size: 28px;">指尖随机</h2>
+            <p style="color:#888; margin-top:10px; letter-spacing: 1px;">多人同时触摸屏幕，长按2秒</p>
+        </div>
+        <canvas id="finger-canvas"></canvas>
+    </div>
+
+    <!-- View 5: Truth or Dare -->
+    <div class="view" id="view-tod">
+        <h2 style="margin-bottom:30px; color:var(--primary); text-shadow: 0 0 10px var(--primary); font-size: 28px;">真心话大冒险</h2>
+        <div class="tod-container">
+            <div class="card truth" id="truth-card">
+                <div class="card-face card-front">真心话</div>
+                <div class="card-face card-back"></div>
+            </div>
+            <div class="card dare" id="dare-card">
+                <div class="card-face card-front">大冒险</div>
+                <div class="card-face card-back"></div>
+            </div>
+        </div>
+        <p style="margin-top:30px; color:#888; letter-spacing: 2px;">点击卡片翻转</p>
+    </div>
+
+    <!-- View 6: Ban -->
+    <div class="view" id="view-ban">
+        <h2 style="margin-bottom:30px; color:var(--accent); text-shadow: 0 0 10px var(--accent); font-size: 28px;">禁止行为</h2>
+        <div class="ban-text" id="ban-text">点击下方按钮抽取</div>
+        <button class="btn" id="ban-btn">随机禁令</button>
+    </div>
+
+    <!-- Navbar -->
+    <div class="nav">
+        <div class="nav-item active"><div class="nav-icon">🔫</div>手枪</div>
+        <div class="nav-item"><div class="nav-icon">🎡</div>转盘</div>
+        <div class="nav-item"><div class="nav-icon">🎲</div>骰子</div>
+        <div class="nav-item"><div class="nav-icon">👆</div>指尖</div>
+        <div class="nav-item"><div class="nav-icon">🃏</div>卡牌</div>
+        <div class="nav-item"><div class="nav-icon">🚫</div>禁令</div>
+    </div>
+
+    <script>
+        // Audio Context Setup
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Initialize audio on first user interaction
+        document.body.addEventListener('touchstart', initAudio, { once: true });
+        document.body.addEventListener('click', initAudio, { once: true });
+
+        function playBeep() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playBang() {
+            if (!audioCtx) return;
+            const bufferSize = audioCtx.sampleRate * 0.5; // 0.5 seconds
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 1000;
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            noise.start();
+        }
+
+        function vibrate(ms) {
+            if (navigator.vibrate) navigator.vibrate(ms);
+        }
+
+        // Global UI Navigation
+        const views = document.querySelectorAll('.view');
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach((item, idx) => {
+            item.addEventListener('click', () => {
+                vibrate(10);
+                navItems.forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+                views.forEach(v => v.classList.remove('active'));
+                views[idx].classList.add('active');
+            });
+        });
+
+        // 1. Russian Roulette
+        const rCanvas = document.getElementById('roulette-canvas');
+        const rCtx = rCanvas.getContext('2d');
+        let rAngle = 0;
+        let rShots = [0,0,0,0,0,1].sort(() => Math.random() - 0.5);
+        let rCurrent = 0;
+        let luckyMode = false;
+        let rSpinning = false;
+
+        function drawRoulette() {
+            rCtx.clearRect(0, 0, 300, 300);
+            rCtx.save();
+            rCtx.translate(150, 150);
+            rCtx.rotate(rAngle);
+            
+            // Cylinder
+            rCtx.beginPath();
+            rCtx.arc(0, 0, 120, 0, Math.PI * 2);
+            rCtx.fillStyle = '#222';
+            rCtx.fill();
+            rCtx.lineWidth = 4;
+            rCtx.strokeStyle = '#D4AF37';
+            rCtx.stroke();
+
+            // Holes
+            for(let i=0; i<6; i++) {
+                rCtx.save();
+                rCtx.rotate(i * Math.PI / 3);
+                rCtx.beginPath();
+                rCtx.arc(0, -70, 30, 0, Math.PI * 2);
+                rCtx.fillStyle = '#000';
+                rCtx.fill();
+                rCtx.lineWidth = 2;
+                rCtx.strokeStyle = '#555';
+                rCtx.stroke();
+                rCtx.restore();
+            }
+            rCtx.restore();
+            
+            // Pointer
+            rCtx.beginPath();
+            rCtx.moveTo(150, 10);
+            rCtx.lineTo(135, 35);
+            rCtx.lineTo(165, 35);
+            rCtx.fillStyle = '#FF4B2B';
+            rCtx.fill();
+        }
+        drawRoulette();
+
+        rCanvas.addEventListener('click', () => {
+            if (rSpinning) return;
+            vibrate(10);
+            if (luckyMode) {
+                if (rShots[rCurrent] === 1) {
+                    let zeroIdx = rShots.indexOf(0);
+                    rShots[rCurrent] = 0;
+                    rShots[zeroIdx] = 1;
+                }
+            }
+            
+            rSpinning = true;
+            let targetAngle = rAngle + Math.PI / 3;
+            let start = performance.now();
+            function anim(time) {
+                let p = (time - start) / 300;
+                if (p > 1) p = 1;
+                rAngle = rAngle + (targetAngle - rAngle) * p;
+                drawRoulette();
+                if (p < 1) requestAnimationFrame(anim);
+                else {
+                    rSpinning = false;
+                    if (rShots[rCurrent] === 1) {
+                        playBang();
+                        vibrate(500);
+                        document.body.classList.add('flash-red');
+                        setTimeout(() => document.body.classList.remove('flash-red'), 500);
+                        rShots = [0,0,0,0,0,1].sort(() => Math.random() - 0.5);
+                        rCurrent = 0;
+                    } else {
+                        playBeep();
+                        rCurrent = (rCurrent + 1) % 6;
+                    }
+                }
+            }
+            requestAnimationFrame(anim);
+        });
+
+        // Settings Toggle
+        const luckyToggle = document.getElementById('lucky-toggle');
+        luckyToggle.addEventListener('change', (e) => {
+            luckyMode = e.target.checked;
+        });
+
+        // 2. Wheel of Fortune
+        const wCanvas = document.getElementById('wheel-canvas');
+        const wCtx = wCanvas.getContext('2d');
+        let wOptions = JSON.parse(localStorage.getItem('wheelOpts')) || ['自罚', '跳过', '左边喝', '全场喝'];
+        let wAngle = 0;
+        let wVelocity = 0;
+        let wSpinning = false;
+
+        function drawWheel() {
+            wCtx.clearRect(0, 0, 300, 300);
+            wCtx.save();
+            wCtx.translate(150, 150);
+            wCtx.rotate(wAngle);
+            
+            let slice = Math.PI * 2 / wOptions.length;
+            for(let i=0; i<wOptions.length; i++) {
+                wCtx.beginPath();
+                wCtx.moveTo(0, 0);
+                wCtx.arc(0, 0, 140, i*slice, (i+1)*slice);
+                wCtx.fillStyle = i % 2 === 0 ? '#D4AF37' : '#222';
+                wCtx.fill();
+                wCtx.lineWidth = 1;
+                wCtx.strokeStyle = '#000';
+                wCtx.stroke();
+                
+                wCtx.save();
+                wCtx.rotate(i*slice + slice/2);
+                wCtx.textAlign = 'right';
+                wCtx.textBaseline = 'middle';
+                wCtx.fillStyle = i % 2 === 0 ? '#000' : '#D4AF37';
+                wCtx.font = 'bold 16px sans-serif';
+                wCtx.fillText(wOptions[i], 120, 0);
+                wCtx.restore();
+            }
+            wCtx.restore();
+            
+            // Pointer
+            wCtx.beginPath();
+            wCtx.moveTo(150, 10);
+            wCtx.lineTo(135, 35);
+            wCtx.lineTo(165, 35);
+            wCtx.fillStyle = '#FF4B2B';
+            wCtx.fill();
+        }
+        drawWheel();
+
+        let wTouchStartY = 0;
+        let wTouchStartTime = 0;
+        wCanvas.addEventListener('touchstart', e => {
+            if(wSpinning) return;
+            wTouchStartY = e.touches[0].clientY;
+            wTouchStartTime = Date.now();
+        });
+        wCanvas.addEventListener('touchend', e => {
+            if(wSpinning) return;
+            let dy = e.changedTouches[0].clientY - wTouchStartY;
+            let dt = Date.now() - wTouchStartTime;
+            if (dt > 0 && Math.abs(dy) > 20) {
+                let v = Math.abs(dy) / dt;
+                wVelocity = Math.min(v * 0.5, 0.8);
+                startWheelAnim();
+            } else {
+                wVelocity = 0.3 + Math.random() * 0.2;
+                startWheelAnim();
+            }
+        });
+
+        function startWheelAnim() {
+            wSpinning = true;
+            let lastBeepAngle = wAngle;
+            let slice = Math.PI * 2 / wOptions.length;
+            function anim() {
+                wAngle += wVelocity;
+                wVelocity *= 0.98;
+                if (Math.floor(wAngle / slice) > Math.floor(lastBeepAngle / slice)) {
+                    playBeep();
+                    lastBeepAngle = wAngle;
+                }
+                drawWheel();
+                if(wVelocity > 0.002) {
+                    requestAnimationFrame(anim);
+                } else {
+                    wSpinning = false;
+                    vibrate(200);
+                }
+            }
+            requestAnimationFrame(anim);
+        }
+
+        // Wheel Config
+        const configBtn = document.getElementById('wheel-config-btn');
+        const configPanel = document.getElementById('config-panel');
+        const configInputs = document.getElementById('config-inputs');
+        const saveConfigBtn = document.getElementById('save-config');
+        const addConfigBtn = document.getElementById('add-config-btn');
+
+        function renderConfigInputs() {
+            configInputs.innerHTML = '';
+            wOptions.forEach((opt) => {
+                let inp = document.createElement('input');
+                inp.value = opt;
+                configInputs.appendChild(inp);
+            });
+        }
+
+        configBtn.addEventListener('click', () => {
+            vibrate(10);
+            configPanel.classList.toggle('show');
+            if (configPanel.classList.contains('show')) {
+                renderConfigInputs();
+            }
+        });
+        addConfigBtn.addEventListener('click', () => {
+            let inp = document.createElement('input');
+            inp.placeholder = '新选项';
+            configInputs.appendChild(inp);
+        });
+        saveConfigBtn.addEventListener('click', () => {
+            vibrate(10);
+            let newOpts = Array.from(configInputs.querySelectorAll('input')).map(i => i.value.trim()).filter(v => v);
+            if(newOpts.length >= 2) {
+                wOptions = newOpts;
+                localStorage.setItem('wheelOpts', JSON.stringify(wOptions));
+                drawWheel();
+            } else {
+                alert('至少需要2个选项');
+            }
+            configPanel.classList.remove('show');
+        });
+
+        // 3. Liar's Dice
+        const diceEls = document.querySelectorAll('.die');
+        const rollBtn = document.getElementById('roll-btn');
+        const diceCover = document.getElementById('dice-cover');
+        let isRolling = false;
+
+        function rollDice() {
+            if (isRolling) return;
+            isRolling = true;
+            vibrate(10);
+            diceCover.style.display = 'none';
+            let rolls = 0;
+            let interval = setInterval(() => {
+                diceEls.forEach(d => {
+                    d.dataset.val = Math.floor(Math.random() * 6) + 1;
+                });
+                rolls++;
+                if(rolls > 10) {
+                    clearInterval(interval);
+                    diceCover.style.display = 'flex';
+                    diceCover.style.opacity = '1';
+                    isRolling = false;
+                }
+            }, 100);
+        }
+        rollBtn.addEventListener('click', rollDice);
+
+        diceCover.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            diceCover.style.opacity = '0';
+        });
+        diceCover.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            diceCover.style.opacity = '1';
+        });
+
+        // 4. Finger Roulette
+        const fCanvas = document.getElementById('finger-canvas');
+        const fCtx = fCanvas.getContext('2d');
+        let touches = {};
+        let fTimer = null;
+        let fLoser = null;
+
+        function resizeFinger() {
+            fCanvas.width = window.innerWidth;
+            fCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeFinger);
+        resizeFinger();
+
+        function drawFinger() {
+            fCtx.clearRect(0, 0, fCanvas.width, fCanvas.height);
+            for(let id in touches) {
+                let t = touches[id];
+                fCtx.beginPath();
+                fCtx.arc(t.x, t.y, 40, 0, Math.PI*2);
+                fCtx.fillStyle = id === fLoser ? '#FF4B2B' : '#00F2FE';
+                fCtx.fill();
+                fCtx.lineWidth = 4;
+                fCtx.strokeStyle = '#fff';
+                fCtx.stroke();
+                
+                if(id === fLoser) {
+                    fCtx.beginPath();
+                    fCtx.arc(t.x, t.y, 60 + Math.sin(Date.now()/50)*10, 0, Math.PI*2);
+                    fCtx.strokeStyle = '#FF4B2B';
+                    fCtx.stroke();
+                }
+            }
+            requestAnimationFrame(drawFinger);
+        }
+        drawFinger();
+
+        fCanvas.addEventListener('touchstart', e => {
+            e.preventDefault();
+            for(let i=0; i<e.changedTouches.length; i++) {
+                let t = e.changedTouches[i];
+                touches[t.identifier] = {x: t.clientX, y: t.clientY};
+            }
+            checkFingerTimer();
+        });
+        fCanvas.addEventListener('touchmove', e => {
+            e.preventDefault();
+            for(let i=0; i<e.changedTouches.length; i++) {
+                let t = e.changedTouches[i];
+                if(touches[t.identifier]) {
+                    touches[t.identifier].x = t.clientX;
+                    touches[t.identifier].y = t.clientY;
+                }
+            }
+        });
+        fCanvas.addEventListener('touchend', e => {
+            e.preventDefault();
+            for(let i=0; i<e.changedTouches.length; i++) {
+                delete touches[e.changedTouches[i].identifier];
+            }
+            checkFingerTimer();
+        });
+        fCanvas.addEventListener('touchcancel', e => {
+            e.preventDefault();
+            for(let i=0; i<e.changedTouches.length; i++) {
+                delete touches[e.changedTouches[i].identifier];
+            }
+            checkFingerTimer();
+        });
+
+        function checkFingerTimer() {
+            clearTimeout(fTimer);
+            fLoser = null;
+            let keys = Object.keys(touches);
+            if(keys.length > 1) {
+                fTimer = setTimeout(() => {
+                    fLoser = keys[Math.floor(Math.random() * keys.length)];
+                    vibrate(500);
+                    playBang();
+                }, 2000);
+            }
+        }
+
+        // 5. Truth or Dare
+        const truths = [
+            "最长的一次恋爱是多久？", "在场谁最符合你的择偶标准？", 
+            "做过最丢脸的事是什么？", "初吻是在几岁？", 
+            "手机里最不想让人看到的照片是什么？", "上一次哭是因为什么？"
+        ];
+        const dares = [
+            "给通讯录第三个人发我爱你", "深情对视左边的人10秒", 
+            "模仿猴子叫3声", "喝一杯交杯酒", 
+            "做10个俯卧撑", "用方言大喊'我是猪'"
+        ];
+
+        const tCard = document.getElementById('truth-card');
+        const dCard = document.getElementById('dare-card');
+
+        tCard.addEventListener('click', () => {
+            vibrate(10);
+            if(!tCard.classList.contains('flipped')) {
+                tCard.querySelector('.card-back').innerText = truths[Math.floor(Math.random() * truths.length)];
+            }
+            tCard.classList.toggle('flipped');
+        });
+        dCard.addEventListener('click', () => {
+            vibrate(10);
+            if(!dCard.classList.contains('flipped')) {
+                dCard.querySelector('.card-back').innerText = dares[Math.floor(Math.random() * dares.length)];
+            }
+            dCard.classList.toggle('flipped');
+        });
+
+        // 6. Forbidden Actions
+        const bans = [
+            "本轮不准说‘你’", "说话必须带叠词", "喝酒前必须先碰杯三次", 
+            "别人笑你不能笑", "只能用左手拿酒杯", "说话前必须先咳嗽一声",
+            "不能看手机", "不准叫任何人的真名"
+        ];
+        const banBtn = document.getElementById('ban-btn');
+        const banText = document.getElementById('ban-text');
+
+        banBtn.addEventListener('click', () => {
+            vibrate(10);
+            banText.innerText = bans[Math.floor(Math.random() * bans.length)];
+            banText.style.animation = 'none';
+            // Trigger reflow
+            void banText.offsetWidth;
+            banText.style.animation = 'flashRed 0.5s';
+        });
+
+        // Service Worker (Blob)
+        const swCode = `
+        const CACHE_NAME = 'drunken-master-v1';
+        self.addEventListener('install', e => {
+            e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['/'])));
+        });
+        self.addEventListener('fetch', e => {
+            e.respondWith(caches.match(e.request).then(res => res || fetch(e.request)));
+        });
+        `;
+        const blob = new Blob([swCode], {type: 'application/javascript'});
+        const swUrl = URL.createObjectURL(blob);
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register(swUrl).catch(err => console.log('SW Reg Failed:', err));
+        }
+    </script>
+</body>
+</html>
